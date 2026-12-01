@@ -51,12 +51,20 @@ jobs:
         env:
           VERSION: ${{ steps.get-version.outputs.version }}
         run: |
-          if [ -f CHANGELOG.md ]; then
-            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$VERSION/CHANGELOG.md"
-          else
-            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION"
+          # actions/checkout may store an annotated tag as a lightweight one
+          git fetch --force origin "refs/tags/$VERSION:refs/tags/$VERSION"
+          message=""
+          if [ "$(git cat-file -t "refs/tags/$VERSION")" = "tag" ]; then
+            message=$(git tag -l --format='%(contents:subject)' "$VERSION")
           fi
-          echo "comment=See release notes at $url" >> "$GITHUB_OUTPUT"
+          if [ -n "$message" ]; then
+            comment="$message"
+          elif [ -f CHANGELOG.md ]; then
+            comment="See release notes at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$VERSION/CHANGELOG.md"
+          else
+            comment="See release notes at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION"
+          fi
+          echo "comment=$comment" >> "$GITHUB_OUTPUT"
 
       # Prepare environment
       - name: Setup PHP
