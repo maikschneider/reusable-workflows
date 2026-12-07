@@ -8,6 +8,16 @@ on:
         required: false
         type: string
         default: ''
+      ignore-comment-prefixes:
+        description: 'Newline-separated, case-insensitive prefixes; comments starting with one of them (e.g. bot commands like "@codex review") are not sent'
+        required: false
+        type: string
+        default: |
+          @codex
+          @coderabbitai
+          @copilot
+          @dependabot
+          @renovate
     secrets:
       teams-webhook-url:
         required: true
@@ -284,7 +294,17 @@ jobs:
           COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
           COMMENT_AUTHOR_URL: ${{ github.event.comment.user.html_url }}
           COMMENT_AUTHOR_AVATAR: ${{ github.event.comment.user.avatar_url }}
+          IGNORE_PREFIXES: ${{ inputs.ignore-comment-prefixes }}
         run: |
+          # Skip bot commands such as "@codex review" or "@coderabbitai review".
+          body_lc="$(printf '%s' "$COMMENT_BODY" | sed -e 's/^[[:space:]]*//' | tr '[:upper:]' '[:lower:]')"
+          while IFS= read -r prefix; do
+            prefix="$(printf '%s' "$prefix" | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+            [ -z "$prefix" ] && continue
+            case "$body_lc" in
+              "$prefix"*) echo "Skipping comment starting with '$prefix'"; exit 0 ;;
+            esac
+          done <<< "$IGNORE_PREFIXES"
           jq -n \
             --arg repo "$REPO_NAME" \
             --arg image "$IMAGE_URL" \
@@ -347,7 +367,17 @@ jobs:
           COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
           COMMENT_AUTHOR_URL: ${{ github.event.comment.user.html_url }}
           COMMENT_AUTHOR_AVATAR: ${{ github.event.comment.user.avatar_url }}
+          IGNORE_PREFIXES: ${{ inputs.ignore-comment-prefixes }}
         run: |
+          # Skip bot commands such as "@codex review" or "@coderabbitai review".
+          body_lc="$(printf '%s' "$COMMENT_BODY" | sed -e 's/^[[:space:]]*//' | tr '[:upper:]' '[:lower:]')"
+          while IFS= read -r prefix; do
+            prefix="$(printf '%s' "$prefix" | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+            [ -z "$prefix" ] && continue
+            case "$body_lc" in
+              "$prefix"*) echo "Skipping comment starting with '$prefix'"; exit 0 ;;
+            esac
+          done <<< "$IGNORE_PREFIXES"
           jq -n \
             --arg repo "$REPO_NAME" \
             --arg image "$IMAGE_URL" \

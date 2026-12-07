@@ -18,6 +18,7 @@ Input|Type|Required|Description
 -|-|-|-
 `teams-webhook-url`|secret|true|Microsoft Teams webhook URL
 `image-url`|input|false|Optional image URL to display in the card header (e.g. extension icon)
+`ignore-comment-prefixes`|input|false|Newline-separated, case-insensitive prefixes. Comments starting with one of them are not sent (default: `@codex`, `@coderabbitai`, `@copilot`, `@dependabot`, `@renovate`). Pass `''` to send all comments
 
 To trigger all notifications from your repository, simply add the following `.github/workflows/notifications.yml` to your project and configure the `TEAMS_WEBHOOK_URL` secret in your project settings:
 
