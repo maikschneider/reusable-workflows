@@ -58,6 +58,53 @@ jobs:
       php-version: '8.1'
 ```
 
+## Integration branch
+
+Rebuilds a throwaway branch from the base branch plus every open PR against it that carries a label, merged `--no-ff` in PR-number order and force-pushed (`--force-with-lease`). It runs on every push to the base branch, label change, or push/reopen/close/retarget of a labelled PR, and by hand via `workflow_dispatch`. If nothing changed, nothing is pushed.
+
+- Conflicting PRs are skipped and listed with their files in the job summary. No PR comments.
+- PR events use `pull_request_target`, so conflicting PRs trigger a rebuild too. PR code is only merged, never checked out or executed. PRs from forks are never merged, and fork PR events skip the job.
+- Pushes made with `GITHUB_TOKEN` trigger no workflows, so the test workflow is dispatched explicitly. It needs a `workflow_dispatch` trigger.
+
+Input|Type|Required|Description
+-|-|-|-
+`base-branch`|input|false|Branch the integration branch is built from (default: `main`)
+`branch`|input|false|Integration branch, force-pushed on every rebuild (default: `integration`)
+`label`|input|false|PRs carrying this label are merged (default: `integration`)
+`test-workflow`|input|false|Workflow file dispatched on the integration branch after a rebuild, e.g. `tests.yml`. Empty to skip
+
+The caller defines the triggers and grants the permissions:
+
+```yaml
+name: Integration branch
+
+on:
+  push:
+    branches:
+      - main
+  # No branches filter: a PR retargeted away from main must still trigger the rebuild that removes it.
+  pull_request_target:
+    types: [ labeled, unlabeled, synchronize, reopened, closed, edited ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+
+jobs:
+  integration:
+    uses: maikschneider/reusable-workflows/.github/workflows/integration-branch.yml@main
+    with:
+      test-workflow: tests.yml
+```
+
+To rebuild locally (needs `gh`, leaves a detached HEAD, pushes only with `--push`), run [`scripts/integration-branch.sh`](scripts/integration-branch.sh) inside a clone of the project:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maikschneider/reusable-workflows/main/scripts/integration-branch.sh | bash
+```
+
 ## TYPO3 extension release
 
 This action publishes the extension to the TER with [typo3/tailor](https://github.com/TYPO3/tailor) 2.x (PHP 8.5) when a tag is pushed. It does not create a GitHub release.
