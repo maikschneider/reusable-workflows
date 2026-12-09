@@ -4,7 +4,7 @@
 # against it carrying the integration label, merged in PR-number order. Conflicting PRs are skipped.
 # PRs from forks are never merged, so their code never runs with a write token.
 #
-# Run it inside a clone of the target repository (needs git and an authenticated gh).
+# Run it inside a clone of the target repository (needs git, jq and an authenticated gh).
 # Usage: integration-branch.sh [--push]
 # Without --push the result is left as a detached HEAD for local inspection.
 #
@@ -25,14 +25,21 @@ if [[ ${1:-} == --push ]]; then
 fi
 
 git fetch --quiet "$remote" "$base_branch"
-git checkout --quiet --detach "$remote/$base_branch"
+# FETCH_HEAD, not $remote/$base_branch: single-branch clones of another branch have no such ref.
+git checkout --quiet --detach FETCH_HEAD
 base=$(git rev-parse HEAD)
 
-# Filtered here: `gh pr list --label` queries the search index, which lags behind label events.
+# All open PRs against the base branch, paginated, then filtered by label here:
+# `gh pr list --label` queries the search index, which lags behind label events.
+# A head repository that is gone (deleted fork) counts as a fork.
 prs=$(
-    gh pr list --state open --base "$base_branch" --limit 200 \
-        --json number,isCrossRepository,title,labels \
-        --jq "map(select(any(.labels[]; .name == \"$label\"))) | sort_by(.number)[] | [.number, .isCrossRepository, .title] | @tsv"
+    gh api --paginate "repos/{owner}/{repo}/pulls?state=open&base=$base_branch&per_page=100" |
+        jq -rs --arg label "$label" '
+            add // []
+            | map(select(any(.labels[]; .name == $label)))
+            | sort_by(.number)[]
+            | [.number, (.head.repo.full_name != .base.repo.full_name), .title]
+            | @tsv'
 )
 
 merged=()

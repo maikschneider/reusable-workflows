@@ -99,7 +99,7 @@ jobs:
       test-workflow: tests.yml
 ```
 
-To rebuild locally (needs `gh`, leaves a detached HEAD, pushes only with `--push`), run [`scripts/integration-branch.sh`](scripts/integration-branch.sh) inside a clone of the project:
+To rebuild locally (needs `gh` and `jq`, leaves a detached HEAD, pushes only with `--push`), run [`scripts/integration-branch.sh`](scripts/integration-branch.sh) inside a clone of the project:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maikschneider/reusable-workflows/main/scripts/integration-branch.sh | bash
